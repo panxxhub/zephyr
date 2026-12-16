@@ -21,9 +21,9 @@ static K_THREAD_STACK_DEFINE(dormant_stack, 1024);
 static K_SEM_DEFINE(done, 0, 1);
 static K_SEM_DEFINE(never, 0, 1);
 
-void __real_sys_clock_announce_locked(uint32_t ticks, k_spinlock_key_t key);
+void __real_sys_clock_announce_locked(sys_clock_ticks_t ticks, k_spinlock_key_t key);
 
-void __wrap_sys_clock_announce_locked(uint32_t ticks, k_spinlock_key_t key)
+void __wrap_sys_clock_announce_locked(sys_clock_ticks_t ticks, k_spinlock_key_t key)
 {
 	atomic_inc(&announces[arch_curr_cpu()->id]);
 	if (timer_base != 0U && IS_ENABLED(CONFIG_TICKLESS_KERNEL) &&

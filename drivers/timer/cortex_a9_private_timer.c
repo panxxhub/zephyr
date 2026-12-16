@@ -122,7 +122,7 @@ DEVICE_MMIO_TOPLEVEL_STATIC(gt_regs, GT_NODE);
 
 static uint64_t last_cycle;
 static uint64_t last_tick;
-static uint32_t last_elapsed;
+static sys_clock_ticks_t last_elapsed;
 
 #if defined(CONFIG_TEST)
 const int32_t z_sys_timer_irq_for_test = PT_IRQ;
@@ -221,7 +221,7 @@ static void private_timer_isr(const void *arg)
 
 	uint64_t now = global_timer_count();
 	uint64_t delta = now - last_cycle;
-	uint32_t dticks = (uint32_t)(delta / CYC_PER_TICK);
+	sys_clock_ticks_t dticks = (sys_clock_ticks_t)(delta / CYC_PER_TICK);
 
 	last_cycle += (uint64_t)dticks * CYC_PER_TICK;
 	last_tick += dticks;
@@ -257,7 +257,7 @@ static void private_timer_isr(const void *arg)
 /* Kernel timer API                                                   */
 /* ------------------------------------------------------------------ */
 
-void sys_clock_set_timeout(uint32_t ticks, bool idle)
+void sys_clock_set_timeout(sys_clock_ticks_t ticks, bool idle)
 {
 	__ASSERT(sys_clock_is_locked(), "system clock lock not held");
 
@@ -265,7 +265,7 @@ void sys_clock_set_timeout(uint32_t ticks, bool idle)
 		return;
 	}
 
-	if (idle && ticks == K_TICKS_FOREVER) {
+	if (idle && ticks == SYS_CLOCK_IDLE_FOREVER) {
 		/*
 		 * No pending timeouts and going idle.  Do NOT stop the
 		 * timer — just leave it masked.  If a timeout was armed
@@ -285,7 +285,10 @@ void sys_clock_set_timeout(uint32_t ticks, bool idle)
 	uint64_t elapsed = now - last_cycle;
 	uint64_t target;
 
-	if (ticks == K_TICKS_FOREVER) {
+	/* Cap long waits before converting ticks to cycles. The private timer
+	 * is only 32 bits wide even with a 64-bit system clock interface.
+	 */
+	if (ticks >= UINT32_MAX) {
 		target = (uint64_t)PT_MAX_CYCLES;
 	} else {
 		target = (uint64_t)(last_tick + last_elapsed + ticks)
@@ -305,7 +308,7 @@ void sys_clock_set_timeout(uint32_t ticks, bool idle)
 	pt_set_oneshot(delay);
 }
 
-uint32_t sys_clock_elapsed(void)
+sys_clock_ticks_t sys_clock_elapsed(void)
 {
 	__ASSERT(sys_clock_is_locked(), "system clock lock not held");
 
@@ -315,7 +318,7 @@ uint32_t sys_clock_elapsed(void)
 
 	uint64_t now = global_timer_count();
 	uint64_t delta = now - last_cycle;
-	uint32_t dticks = (uint32_t)(delta / CYC_PER_TICK);
+	sys_clock_ticks_t dticks = (sys_clock_ticks_t)(delta / CYC_PER_TICK);
 
 	last_elapsed = dticks;
 
