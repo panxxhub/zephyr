@@ -183,7 +183,7 @@ _idle_state_cleared:
 #endif /* !CONFIG_ARM_CUSTOM_INTERRUPT_CONTROLLER */
 	push {r0, r1}
 
-#ifdef CONFIG_ARM_GIC_DECODE_IAR
+#if defined(CONFIG_ARM_GIC_DECODE_IAR) || defined(CONFIG_GIC_V1) || defined(CONFIG_GIC_V2)
 	/* Keep the raw acknowledge on the stack for EOI; dispatch only INTID. */
 	ubfx r0, r0, #0, #10
 #endif
@@ -374,7 +374,7 @@ _idle_state_cleared:
 
 	push {r0, r1}
 
-#ifdef CONFIG_ARM_GIC_DECODE_IAR
+#if defined(CONFIG_ARM_GIC_DECODE_IAR) || defined(CONFIG_GIC_V1) || defined(CONFIG_GIC_V2)
 	/* Keep the raw acknowledge on the stack for EOI; dispatch only INTID. */
 	ubfx r0, r0, #0, #10
 #endif

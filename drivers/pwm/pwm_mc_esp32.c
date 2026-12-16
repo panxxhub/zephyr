@@ -23,7 +23,8 @@
 #include <zephyr/drivers/interrupt_controller/intc_esp32.h>
 #endif /* CONFIG_PWM_CAPTURE */
 
-#if CONFIG_ESP32_PM_POWER_DOWN_PERIPHERAL_IN_LIGHT_SLEEP && SOC_MCPWM_SUPPORT_SLEEP_RETENTION
+#if CONFIG_SOC_FAMILY_ESPRESSIF_PM_POWER_DOWN_PERIPHERAL_IN_LIGHT_SLEEP &&                         \
+	SOC_MCPWM_SUPPORT_SLEEP_RETENTION
 #define MCPWM_SLEEP_RETENTION_ENABLED 1
 #else
 #define MCPWM_SLEEP_RETENTION_ENABLED 0
@@ -688,7 +689,7 @@ static DEVICE_API(pwm, mcpwm_esp32_api) = {
                                                                                                    \
 	PM_DEVICE_DT_INST_DEFINE(idx, mcpwm_esp32_pm_action);                                      \
                                                                                                    \
-	DEVICE_DT_INST_DEFINE(idx, &mcpwm_esp32_init, PM_DEVICE_DT_INST_GET(idx),                  \
+	DEVICE_DT_INST_DEFINE(idx, mcpwm_esp32_init, PM_DEVICE_DT_INST_GET(idx),                   \
 			      &mcpwm_esp32_data_##idx, &mcpwm_esp32_config_##idx, POST_KERNEL,     \
 			      CONFIG_PWM_INIT_PRIORITY, &mcpwm_esp32_api);
 

@@ -12,7 +12,7 @@
 #include <zephyr/dt-bindings/power/nxp_rw_pmu.h>
 #include <zephyr/dt-bindings/adc/nxp,gau-adc.h>
 #include <zephyr/dt-bindings/reset/nxp_syscon_reset_common.h>
-#include <zephyr/dt-bindings/memory-attr/memory-attr-arm.h>
+#include <zephyr/dt-bindings/wuc/wuc_nxp_rw_pmu.h>
 
 / {
 	chosen {
@@ -155,6 +155,7 @@
 
 	imu: nxp_wifi {
 		compatible = "nxp,wifi";
+		wakeup-ctrls = <&wuc NXP_RW_PMU_WLAN_WAKEUP0>;
 		/* first index is the imu interrupt, the second is the wakeup done interrupt */
 		interrupts = <72 2>, <64 2>;
 		power-domains = <&peripheral_domain>;
@@ -211,6 +212,7 @@
 
 	nbu: nbu {
 		compatible = "nxp,nbu";
+		wakeup-ctrls = <&wuc NXP_RW_PMU_BLE_WAKEUP0>;
 		interrupts = <90 2>, <82 2>;
 		interrupt-names = "nbu_rx_int", "wakeup_int";
 	};
@@ -238,6 +240,13 @@
 		compatible = "nxp,mci-io-mux";
 		reg = <0x4000 0x1000>;
 		status = "okay";
+	};
+
+	ocotp: ocotp@a000 {
+		compatible = "nxp,rw6xx-ocotp";
+		reg = <0xa000 0x690>;
+		clocks = <&clkctl0 MCUX_SYSTEM_CLK>;
+		status = "disabled";
 	};
 
 	wwdt: watchdog@e000 {
@@ -354,29 +363,34 @@
 		resets = <&rstctl1 NXP_SYSCON_RESET(2, 8)>;
 		#address-cells = <1>;
 		#size-cells = <0>;
+		#power-domain-cells = <0>;
 		power-domains = <&peripheral_domain>;
 
 		mrt0_channel0: mrt0_channel@0 {
 			compatible = "nxp,mrt-channel";
 			reg = <0>;
+			power-domains = <&mrt0>;
 			status = "disabled";
 		};
 
 		mrt0_channel1: mrt0_channel@1 {
 			compatible = "nxp,mrt-channel";
 			reg = <1>;
+			power-domains = <&mrt0>;
 			status = "disabled";
 		};
 
 		mrt0_channel2: mrt0_channel@2 {
 			compatible = "nxp,mrt-channel";
 			reg = <2>;
+			power-domains = <&mrt0>;
 			status = "disabled";
 		};
 
 		mrt0_channel3: mrt0_channel@3 {
 			compatible = "nxp,mrt-channel";
 			reg = <3>;
+			power-domains = <&mrt0>;
 			status = "disabled";
 		};
 	};
@@ -432,6 +446,8 @@
 		compatible = "nxp,lpc-rtc";
 		reg = <0x30000 0x1000>;
 		interrupts = <32 0>;
+		wakeup-ctrls = <&wuc NXP_RW_PMU_RTC>;
+		wakeup-source;
 		status = "disabled";
 
 		rtc_highres: rtc_highres {
@@ -444,6 +460,11 @@
 		compatible = "nxp,rw-pmu";
 		reg = <0x31000 0x130>;
 
+		wuc: wakeup-controller {
+			compatible = "nxp,rw-pmu-wuc";
+			#wakeup-ctrl-cells = <1>;
+		};
+
 		pin0: pin0 {
 			compatible = "nxp,aon-wakeup-pin";
 			interrupts = <100 0>;
@@ -452,6 +473,7 @@
 
 		pin1: pin1 {
 			compatible = "nxp,aon-wakeup-pin";
+			wakeup-ctrls = <&wuc NXP_RW_PMU_PIN1>;
 			interrupts = <101 0>;
 			status = "disabled";
 		};
@@ -467,29 +489,34 @@
 		resets = <&rstctl0 NXP_SYSCON_RESET(2, 26)>;
 		#address-cells = <1>;
 		#size-cells = <0>;
+		#power-domain-cells = <0>;
 		power-domains = <&peripheral_domain>;
 
 		mrt1_channel0: mrt1_channel@0 {
 			compatible = "nxp,mrt-channel";
 			reg = <0>;
+			power-domains = <&mrt1>;
 			status = "disabled";
 		};
 
 		mrt1_channel1: mrt1_channel@1 {
 			compatible = "nxp,mrt-channel";
 			reg = <1>;
+			power-domains = <&mrt1>;
 			status = "disabled";
 		};
 
 		mrt1_channel2: mrt1_channel@2 {
 			compatible = "nxp,mrt-channel";
 			reg = <2>;
+			power-domains = <&mrt1>;
 			status = "disabled";
 		};
 
 		mrt1_channel3: mrt1_channel@3 {
 			compatible = "nxp,mrt-channel";
 			reg = <3>;
+			power-domains = <&mrt1>;
 			status = "disabled";
 		};
 	};
@@ -694,9 +721,10 @@
 		};
 	};
 
-	os_timer: timers@13b000 {
+	os_timer: ostimer0: timers@13b000 {
 		compatible = "nxp,os-timer";
 		reg = <0x13b000 0x1000>;
+		wakeup-ctrls = <&wuc NXP_RW_PMU_OS_EVENT_TIMER>;
 		interrupts = <41 0>;
 		resets = <&rstctl1 NXP_SYSCON_RESET(0, 27)>;
 		status = "disabled";
@@ -764,6 +792,7 @@
 
 &flexspi {
 	compatible = "nxp,imx-flexspi";
+	ipeds;
 	interrupts = <42 0>;
 	#address-cells = <1>;
 	#size-cells = <0>;

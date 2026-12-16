@@ -16,3 +16,6 @@ tests:
   net.coap.server.well_known_blockwise:
     extra_configs:
       - CONFIG_COAP_WELL_KNOWN_BLOCK_WISE=y
+  net.coap.server.secure.poll_max_3:
+    extra_configs:
+      - CONFIG_ZVFS_POLL_MAX=3

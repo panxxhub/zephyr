@@ -207,7 +207,16 @@ static void esf_dump(const struct arch_esf *esf)
 	EXCEPTION_DUMP("x12: 0x%016llx  x13: 0x%016llx", esf->x12, esf->x13);
 	EXCEPTION_DUMP("x14: 0x%016llx  x15: 0x%016llx", esf->x14, esf->x15);
 	EXCEPTION_DUMP("x16: 0x%016llx  x17: 0x%016llx", esf->x16, esf->x17);
+#ifdef CONFIG_EXTRA_EXCEPTION_INFO
+	EXCEPTION_DUMP("x18: 0x%016llx  x19: 0x%016llx", esf->x18, esf->x19);
+	EXCEPTION_DUMP("x20: 0x%016llx  x21: 0x%016llx", esf->x20, esf->x21);
+	EXCEPTION_DUMP("x22: 0x%016llx  x23: 0x%016llx", esf->x22, esf->x23);
+	EXCEPTION_DUMP("x24: 0x%016llx  x25: 0x%016llx", esf->x24, esf->x25);
+	EXCEPTION_DUMP("x26: 0x%016llx  x27: 0x%016llx", esf->x26, esf->x27);
+	EXCEPTION_DUMP("x28: 0x%016llx  lr:  0x%016llx", esf->x28, esf->lr);
+#else
 	EXCEPTION_DUMP("x18: 0x%016llx  lr:  0x%016llx", esf->x18, esf->lr);
+#endif
 }
 #endif /* CONFIG_EXCEPTION_DEBUG */
 
@@ -268,7 +277,7 @@ static bool in_stack_bound(uintptr_t addr, const struct k_thread *const thread,
 	}
 
 #ifdef CONFIG_USERSPACE
-	if ((thread->base.user_options & K_USER) != 0) {
+	if (k_thread_is_user_thread(thread)) {
 		return in_user_thread_stack_bound(addr, thread);
 	}
 #endif /* CONFIG_USERSPACE */
@@ -433,7 +442,7 @@ static bool z_arm64_stack_corruption_check(struct arch_esf *esf, uint64_t esr, u
 		}
 	}
 #ifdef CONFIG_USERSPACE
-	else if ((_current->base.user_options & K_USER) != 0 && GET_ESR_EC(esr) == 0x24) {
+	else if (k_thread_is_user_thread(_current) && GET_ESR_EC(esr) == 0x24) {
 		sp_limit = (uint64_t)_current->stack_info.start;
 		guard_start = sp_limit - CONFIG_PRIVILEGED_STACK_SIZE - Z_ARM64_STACK_GUARD_SIZE;
 		sp = esf->sp;
@@ -680,8 +689,7 @@ void z_arm64_do_kernel_oops(struct arch_esf *esf)
 	 * User mode is only allowed to induce oopses and stack check
 	 * failures via software-triggered system fatal exceptions.
 	 */
-	if (((_current->base.user_options & K_USER) != 0) &&
-		reason != K_ERR_STACK_CHK_FAIL) {
+	if (k_thread_is_user_thread(_current) && reason != K_ERR_STACK_CHK_FAIL) {
 		reason = K_ERR_KERNEL_OOPS;
 	}
 #endif

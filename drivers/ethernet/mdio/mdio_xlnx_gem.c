@@ -194,6 +194,8 @@ static int xlnx_gem_mdio_transfer(const struct device *dev, uint8_t prtad, uint8
 static int xlnx_gem_mdio_read(const struct device *dev, uint8_t prtad, uint8_t regad,
 			      uint16_t *data)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	struct xlnx_gem_mdio_data *runtime = dev->data;
 	int ret = k_mutex_lock(&runtime->lock, K_MSEC(10));
 
@@ -221,6 +223,8 @@ static int xlnx_gem_mdio_read(const struct device *dev, uint8_t prtad, uint8_t r
 static int xlnx_gem_mdio_read_c45(const struct device *dev, uint8_t prtad,
 				  uint8_t devad, uint16_t regad, uint16_t *data)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	struct xlnx_gem_mdio_data *runtime = dev->data;
 	int ret = k_mutex_lock(&runtime->lock, K_MSEC(10));
 
@@ -253,6 +257,8 @@ static int xlnx_gem_mdio_read_c45(const struct device *dev, uint8_t prtad,
 static int xlnx_gem_mdio_write(const struct device *dev, uint8_t prtad, uint8_t regad,
 			       uint16_t data)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	struct xlnx_gem_mdio_data *runtime = dev->data;
 	int ret = k_mutex_lock(&runtime->lock, K_MSEC(10));
 
@@ -280,6 +286,8 @@ static int xlnx_gem_mdio_write(const struct device *dev, uint8_t prtad, uint8_t 
 static int xlnx_gem_mdio_write_c45(const struct device *dev, uint8_t prtad,
 				   uint8_t devad, uint16_t regad, uint16_t data)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	struct xlnx_gem_mdio_data *runtime = dev->data;
 	int ret = k_mutex_lock(&runtime->lock, K_MSEC(10));
 
@@ -310,6 +318,8 @@ static int xlnx_gem_mdio_write_c45(const struct device *dev, uint8_t prtad,
  */
 static int xlnx_gem_mdio_initialize(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct device *mac_dev = (const struct device *)dev->config;
 
 	uint32_t reg_val;

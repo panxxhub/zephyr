@@ -40,9 +40,9 @@
 
 #include "ll_sw/lll.h"
 #include "lll/lll_vendor.h"
-#include "lll/lll_adv_types.h"
+#include "ll_sw/lll_adv_types.h"
 #include "ll_sw/lll_adv.h"
-#include "lll/lll_adv_pdu.h"
+#include "ll_sw/lll_adv_pdu.h"
 #include "ll_sw/lll_scan.h"
 #include "lll/lll_df_types.h"
 #include "ll_sw/lll_sync.h"
@@ -1527,8 +1527,15 @@ static void le_encrypt(struct net_buf *buf, struct net_buf **evt)
 	struct bt_hci_cp_le_encrypt *cmd = (void *)buf->data;
 	struct bt_hci_rp_le_encrypt *rp;
 	uint8_t enc_data[16];
+	int err;
 
-	ecb_encrypt(cmd->key, cmd->plaintext, enc_data, NULL);
+	/* A thread: the AES block is waited for, never -EAGAIN */
+	err = ecb_encrypt(cmd->key, cmd->plaintext, enc_data, NULL);
+	if (err != 0) {
+		LL_ASSERT_DBG(false);
+		*evt = cmd_complete_status(BT_HCI_ERR_UNSPECIFIED);
+		return;
+	}
 
 	rp = hci_cmd_complete(evt, sizeof(*rp));
 
@@ -7076,7 +7083,7 @@ static void ext_adv_info_fill(uint8_t evt_type, uint8_t phy, uint8_t sec_phy,
 		adv_info->addr.type = adv_addr_type;
 		(void)memcpy(adv_info->addr.a.val, adv_addr, sizeof(bt_addr_t));
 	} else {
-		adv_info->addr.type = 0U;
+		adv_info->addr.type = BT_ADDR_LE_ANONYMOUS;
 		(void)memset(adv_info->addr.a.val, 0, sizeof(bt_addr_t));
 	}
 
@@ -7223,6 +7230,7 @@ static void le_ext_adv_report(struct pdu_data *pdu_data,
 	uint8_t *adv_addr = NULL;
 	uint8_t data_status = 0U;
 	struct net_buf *evt_buf;
+	bool anon_allow = false;
 	bool devmatch = false;
 	uint8_t data_len = 0U;
 	uint8_t evt_type = 0U;
@@ -7515,6 +7523,10 @@ no_ext_hdr:
 			devmatch = devmatch_curr;
 #endif /* CONFIG_BT_CTLR_SYNC_PERIODIC && CONFIG_BT_CTLR_FILTER_ACCEPT_LIST */
 
+#if defined(CONFIG_BT_CTLR_FILTER_ACCEPT_LIST)
+			anon_allow = node_rx_curr->rx_ftr.anon_allow;
+#endif /* CONFIG_BT_CTLR_FILTER_ACCEPT_LIST */
+
 		} else {
 			/* TODO: Validate current value with previous */
 
@@ -7588,9 +7600,16 @@ no_ext_hdr:
 		adv = (void *)node_rx_curr->pdu;
 	} while (1);
 
-	if (IS_ENABLED(CONFIG_BT_CTLR_SYNC_PERIODIC) &&
-	    IS_ENABLED(CONFIG_BT_CTLR_FILTER_ACCEPT_LIST) &&
-	    !devmatch) {
+	/* The LLL lets PDUs without AdvA through, as a later PDU of the event
+	 * can have it. Advertising without any AdvA is reported only if the ULL
+	 * recorded with the ADV_EXT_IND that the scanner filter policy allows
+	 * it. A PDU received for a periodic sync that is being created is not
+	 * reported unless the scanner filter policy allows its AdvA.
+	 */
+	if (IS_ENABLED(CONFIG_BT_CTLR_FILTER_ACCEPT_LIST) &&
+	    (((adv_addr == NULL) && !anon_allow) ||
+	     (IS_ENABLED(CONFIG_BT_CTLR_SYNC_PERIODIC) && (adv_addr != NULL) &&
+	      !devmatch))) {
 		node_rx_extra_list_release(node_rx->rx_ftr.extra);
 		return;
 	}
