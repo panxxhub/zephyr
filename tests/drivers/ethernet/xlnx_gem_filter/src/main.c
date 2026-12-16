@@ -24,7 +24,7 @@
 #define EXPECTED_HASHH (BASELINE_HASHH | IGMP_ALL_SYSTEMS_HASH)
 
 static const struct device *gem_dev;
-static const struct ethernet_api *gem_api;
+static const struct ethernet_driver_api *gem_api;
 static struct net_if *gem_iface;
 static uint32_t baseline_nwcfg;
 static struct net_if_mcast_monitor carrier_monitor;
@@ -116,7 +116,7 @@ static void *xlnx_gem_filter_setup(void)
 	gem_dev = DEVICE_DT_GET(GEM_NODE);
 	zassert_true(device_is_ready(gem_dev));
 
-	gem_api = gem_dev->api;
+	gem_api = DEVICE_API_GET(ethernet, gem_dev);
 	zassert_not_null(gem_api);
 	zassert_not_null(gem_api->get_capabilities);
 	zassert_not_null(gem_api->set_config);

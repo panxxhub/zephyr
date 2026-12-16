@@ -108,6 +108,9 @@ def unapply(source, patch, path):
             continue
         start = int(header.group(1)) - 1
         remaining = int(header.group(2) or 1)
+        # A zero-length new range starts after the specified line.
+        if remaining == 0:
+            start += 1
         applied = True
         assert start >= consumed, (path, start, consumed)
         result.extend(lines[consumed:start])
@@ -140,7 +143,7 @@ def without_optin(source, header):
     recovery path or the send function that is not declared there. The patch
     is reviewed as a diff; the hashes guarantee it is the whole of it.
     """
-    # Reverse the separately reviewed upstream pointer-width conversions
+    # Reverse the separately reviewed upstream API and pointer-width changes
     # before checking the historical baseline. Actual opt-in functions below
     # still compile and execute with these conversions present.
     source = unapply(
@@ -755,6 +758,7 @@ def coap_log():
         'read_be16',
         'read',
         'decode_delta',
+        'parse_option_len',
         'parse_option',
         'coap_packet_parse',
     ]
@@ -782,10 +786,11 @@ def coap_log():
     # Extract the real socket receive/parse/error-return prefix. Successful
     # dispatch is outside this malformed-datagram test's scope.
     process = function(server, 'coap_server_process')
-    end = process.index('\n\t/* RFC 7252 Section 5.4.1:')
+    end = process.index('\n\t/* RFC 7252, section 3:')
     host = host.replace(
         '/* SERVER REJECTION PATH */',
-        process[:end] + '\n\t(void)client_addr_len;\n\t(void)service;\n\treturn 0;\n}',
+        process[:end]
+        + '\n\t(void)local_ifindex;\n\t(void)client_addr_len;\n\t(void)service;\n\treturn 0;\n}',
     )
     compile_run(host, 'coap_slow_log', [12], cflags=['-D_GNU_SOURCE'])
     compile_run(

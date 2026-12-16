@@ -17,6 +17,7 @@
 #define LOG_ERR_RATELIMIT_RATE(rate, ...) ((void)0)
 #define LOG_ERR(...)                         ((void)0)
 #define DEVICE_MMIO_GET(d)                   0
+#define DEVICE_DT_INST_ASSUME_ANY(dev)       ((void)(dev))
 struct k_mutex {
 	pthread_mutex_t native;
 };

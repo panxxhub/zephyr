@@ -29,6 +29,7 @@
 #define CONFIG_PHY_MONITOR_PERIOD            500
 #define CONFIG_MDIO_XLNX_GEM_IDLE_TIMEOUT_US 1000
 #define DEVICE_MMIO_IS_IN_RAM
+#define DEVICE_DT_INST_ASSUME_ANY(dev)  ((void)(dev))
 #define ETH_XLNX_GEM_MCAST_FILTER_SLOTS 64
 struct device {
 	const void *config;

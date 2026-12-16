@@ -120,6 +120,7 @@ static uint32_t mmio[512];
 #define DEV_CFG(dev)                     (&cfg)
 #define DEV_DATA(dev)                    (&data)
 #define DEVICE_MMIO_NAMED_GET(dev, name) ((uintptr_t)mmio)
+#define DEVICE_DT_INST_ASSUME_ANY(dev)   ((void)(dev))
 static struct k_work_q eth_xlnx_gem_workq;
 /* MACROS */
 
