@@ -6,13 +6,13 @@
 #include <zephyr/kernel/thread_stack.h>
 #include <zephyr/kernel.h>
 #include <zephyr/arch/arm/cortex_a_r/lib_helpers.h>
+#include <zephyr/arch/cache.h>
+#include <zephyr/cache.h>
 #include <zephyr/drivers/interrupt_controller/gic.h>
 #include <zephyr/drivers/pm_cpu_ops.h>
 #include <zephyr/dt-bindings/interrupt-controller/arm-gic.h>
 #include <ipi.h>
 #include "boot.h"
-#include <zephyr/cache.h>
-#include <zephyr/kernel/thread_stack.h>
 #include <zephyr/toolchain/gcc.h>
 #include <zephyr/platform/hooks.h>
 #include <zephyr/sys/sys_io.h>
@@ -175,7 +175,7 @@ static uint32_t cpu_map[CONFIG_MP_MAX_NUM_CPUS] = {
 
 #ifdef CONFIG_ARM_MPU
 extern int z_arm_mpu_init(void);
-extern void z_arm_configure_static_mpu_regions(void);
+extern int z_arm_configure_static_mpu_regions(void);
 #elif defined(CONFIG_ARM_AARCH32_MMU)
 extern int z_arm_mmu_init(bool is_primary_core);
 #endif
@@ -235,11 +235,25 @@ void arch_cpu_start(int cpu_num, k_thread_stack_t *stack, int sz, arch_cpustart_
 	/* store mpid last as this is our synchronization point */
 	arm_cpu_boot_params.mpid = cpu_mpid;
 
-	sys_cache_data_flush_range(
-			(void *)&arm_cpu_boot_params,
-			sizeof(arm_cpu_boot_params));
+#ifdef CONFIG_DCACHE
+	/*
+	 * The secondary core starts with the MMU and the data cache disabled, so
+	 * the parameters have to reach the point of coherency before it is
+	 * released. CONFIG_DCACHE=n leaves the data cache off, so no maintenance
+	 * is needed.
+	 */
+	if (arch_dcache_flush_range((void *)&arm_cpu_boot_params, sizeof(arm_cpu_boot_params)) !=
+	    0) {
+		printk("Failed to clean the boot parameters to memory\n");
+		k_panic();
+	}
+#endif
 
-	/* Complete the boot-parameter flush before releasing a secondary. */
+	/*
+	 * Guarantees completion of the cache flush above; with the data cache
+	 * disabled it is the only thing ordering the mpid store before the
+	 * secondary core is released.
+	 */
 	barrier_dsync_fence_full();
 
 #if defined(CONFIG_SOC_SERIES_XC7ZXXX)
@@ -285,8 +299,13 @@ void arch_secondary_cpu_init(void)
 	/*! TODO: Unify mpu and mmu initialization function
 	 *  \todo Unify mpu and mmu initialization function
 	 */
-	z_arm_mpu_init();
-	z_arm_configure_static_mpu_regions();
+	if (z_arm_mpu_init() != 0) {
+		/* Do not enable an invalid MPU configuration. */
+		k_fatal_halt(K_ERR_KERNEL_PANIC);
+	}
+	if (z_arm_configure_static_mpu_regions() != 0) {
+		k_fatal_halt(K_ERR_KERNEL_PANIC);
+	}
 #elif defined(CONFIG_ARM_AARCH32_MMU)
 	z_arm_mmu_init(false);
 #endif

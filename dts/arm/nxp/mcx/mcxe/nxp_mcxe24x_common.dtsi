@@ -141,6 +141,7 @@
 				 <&scg KINETIS_SCG_CORESYS_CLK>;
 			clock-names = "clksrc0", "clksrc1";
 			clk-source = <1>;
+			timing-registers = "cbt";
 			status = "disabled";
 		};
 
@@ -153,6 +154,7 @@
 				 <&scg KINETIS_SCG_CORESYS_CLK>;
 			clock-names = "clksrc0", "clksrc1";
 			clk-source = <1>;
+			timing-registers = "cbt";
 			status = "disabled";
 		};
 
@@ -163,6 +165,7 @@
 			interrupt-names = "0-1", "2-3", "4-5", "6-7", "overflow";
 			clocks = <&pcc 0x98 KINETIS_PCC_SRC_FIRC_ASYNC>;
 			prescaler = <1>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -186,6 +189,7 @@
 				 <&scg KINETIS_SCG_CORESYS_CLK>;
 			clock-names = "clksrc0", "clksrc1";
 			clk-source = <1>;
+			timing-registers = "cbt";
 			status = "disabled";
 		};
 
@@ -277,6 +281,7 @@
 			clocks = <&pcc 0xe0 KINETIS_PCC_SRC_FIRC_ASYNC>;
 			clock-source = "external";
 			prescaler = <32>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -287,6 +292,7 @@
 			interrupt-names = "0-1", "2-3", "4-5", "6-7", "overflow";
 			clocks = <&pcc 0xe4 KINETIS_PCC_SRC_FIRC_ASYNC>;
 			prescaler = <1>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -297,6 +303,7 @@
 			interrupt-names = "0-1", "2-3", "4-5", "6-7", "overflow";
 			clocks = <&pcc 0xe8 KINETIS_PCC_SRC_FIRC_ASYNC>;
 			prescaler = <1>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -623,6 +630,7 @@
 			interrupt-names = "0-1", "2-3", "4-5", "6-7", "overflow";
 			clocks = <&pcc 0x1b8 KINETIS_PCC_SRC_FIRC_ASYNC>;
 			prescaler = <1>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -633,6 +641,7 @@
 			interrupt-names = "0-1", "2-3", "4-5", "6-7", "overflow";
 			clocks = <&pcc 0x1bc KINETIS_PCC_SRC_FIRC_ASYNC>;
 			prescaler = <1>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -643,6 +652,7 @@
 			interrupt-names = "0-1", "2-3", "4-5", "6-7", "overflow";
 			clocks = <&pcc 0x1c0 KINETIS_PCC_SRC_FIRC_ASYNC>;
 			prescaler = <1>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -653,6 +663,7 @@
 			interrupt-names = "0-1", "2-3", "4-5", "6-7", "overflow";
 			clocks = <&pcc 0x1c4 KINETIS_PCC_SRC_FIRC_ASYNC>;
 			prescaler = <1>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -680,7 +691,7 @@
 		enet: ethernet@40079000 {
 			compatible = "nxp,enet";
 			reg = <0x40079000 0x620>;
-			clocks = <&core_clk>;
+			clocks = <&pcc 0x1e4 KINETIS_PCC_SRC_SPLL_ASYNC>;
 
 			enet_mac: ethernet {
 				compatible = "nxp,enet-mac";

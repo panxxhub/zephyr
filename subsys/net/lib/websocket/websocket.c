@@ -332,6 +332,7 @@ int websocket_connect(int sock, struct websocket_request *wreq,
 	ctx->http_cb = wreq->http_cb;
 	ctx->is_client = 1;
 	ctx->tx_broken = 0;
+	ctx->close_sent = 0;
 
 	psa_status = psa_hash_compute(PSA_ALG_SHA_1, (const uint8_t *)&rnd_value, sizeof(rnd_value),
 				      sec_accept_key, sizeof(sec_accept_key), &hash_length);
@@ -490,6 +491,13 @@ static int websocket_internal_disconnect(struct websocket_context *ctx)
 	if (ctx->tx_broken) {
 		/* A CLOSE frame would land inside the torn frame */
 		ret = 0;
+	} else if (ctx->close_sent != 0U) {
+		/* The application closed the connection with its own final
+		 * CLOSE frame. A second one is not necessary (RFC 6455,
+		 * 5.5.1), and with no time limit it could wait forever for a
+		 * peer that keeps its receive window at zero.
+		 */
+		ret = 0;
 	} else {
 		ret = websocket_send_msg(ctx->sock, NULL, 0, WEBSOCKET_OPCODE_CLOSE,
 					 ctx->is_client, true, SYS_FOREVER_MS);
@@ -499,6 +507,14 @@ static int websocket_internal_disconnect(struct websocket_context *ctx)
 	}
 
 	(void)sock_obj_core_dealloc(ctx->sock);
+
+	/* Another thread can take the context again as soon as it is
+	 * released, and websocket_register() or websocket_connect() sets the
+	 * new descriptors only some steps later. Until then the context must
+	 * not keep the old ones, or a search for them could find it.
+	 */
+	ctx->sock = -1;
+	ctx->real_sock = -1;
 
 	websocket_context_unref(ctx);
 
@@ -535,6 +551,11 @@ static inline int websocket_poll_offload(struct zsock_pollfd *fds, int nfds,
 	int ret = 0;
 	int i;
 
+	if (nfds > CONFIG_ZVFS_POLL_MAX) {
+		errno = EINVAL;
+		return -1;
+	}
+
 	/* Overwrite websocket file descriptors with underlying ones. */
 	for (i = 0; i < nfds; i++) {
 		fd_backup[i] = fds[i].fd;
@@ -560,8 +581,7 @@ static inline int websocket_poll_offload(struct zsock_pollfd *fds, int nfds,
 		goto exit;
 	}
 
-	ret = zvfs_fdtable_call_ioctl(vtable, ctx, ZFD_IOCTL_POLL_OFFLOAD,
-				   fds, nfds, timeout);
+	ret = zvfs_fdtable_call_poll_offload(vtable, ctx, fds, nfds, timeout);
 
 exit:
 	/* Restore original fds. */
@@ -572,23 +592,51 @@ exit:
 	return ret;
 }
 
+static int websocket_poll_prepare_vmeth(void *obj, struct zvfs_pollfd *pfd,
+					struct k_poll_event **pev, struct k_poll_event *pev_end)
+{
+	struct websocket_context *ctx = obj;
+	const struct fd_op_vtable *vtable;
+	void *core_obj;
+
+	core_obj = zvfs_get_fd_obj_and_vtable(ctx->real_sock,
+					(const struct fd_op_vtable **)&vtable,
+					NULL);
+	if (core_obj == NULL) {
+		return -EBADF;
+	}
+
+	return zvfs_fdtable_call_poll_prepare(vtable, core_obj, pfd, pev, pev_end);
+}
+
+static int websocket_poll_update_vmeth(void *obj, struct zvfs_pollfd *pfd,
+				       struct k_poll_event **pev)
+{
+	struct websocket_context *ctx = obj;
+	const struct fd_op_vtable *vtable;
+	void *core_obj;
+
+	core_obj = zvfs_get_fd_obj_and_vtable(ctx->real_sock,
+					(const struct fd_op_vtable **)&vtable,
+					NULL);
+	if (core_obj == NULL) {
+		return -EBADF;
+	}
+
+	return zvfs_fdtable_call_poll_update(vtable, core_obj, pfd, pev);
+}
+
+static int websocket_poll_offload_vmeth(void *obj, struct zvfs_pollfd *fds, int nfds, int timeout)
+{
+	ARG_UNUSED(obj);
+	return websocket_poll_offload(fds, nfds, timeout);
+}
+
 static int websocket_ioctl_vmeth(void *obj, unsigned int request, va_list args)
 {
 	struct websocket_context *ctx = obj;
 
 	switch (request) {
-	case ZFD_IOCTL_POLL_OFFLOAD: {
-		struct zsock_pollfd *fds;
-		int nfds;
-		int timeout;
-
-		fds = va_arg(args, struct zsock_pollfd *);
-		nfds = va_arg(args, int);
-		timeout = va_arg(args, int);
-
-		return websocket_poll_offload(fds, nfds, timeout);
-	}
-
 	case ZFD_IOCTL_SET_LOCK:
 		/* Ignore, don't want to overwrite underlying socket lock. */
 		return 0;
@@ -882,6 +930,17 @@ int websocket_send_msg(int ws_sock, const uint8_t *payload, size_t payload_len,
 		goto quit;
 	}
 
+	if (opcode == WEBSOCKET_OPCODE_CLOSE && final) {
+		/* The whole final frame went out. A CLOSE frame with the FIN
+		 * bit clear does not count: control frames must not be
+		 * fragmented (RFC 6455, 5.5), so the disconnect still sends
+		 * its own. Check here: the value returned below does not
+		 * count the header, so it is 0 for a CLOSE frame with no
+		 * payload.
+		 */
+		ctx->close_sent = 1;
+	}
+
 quit:
 	if (data_to_send != payload) {
 		websocket_free(data_to_send);
@@ -1034,6 +1093,15 @@ static int wait_rx(int sock, int timeout)
 		.events = ZSOCK_POLLIN,
 	};
 	int ret;
+
+	/* The close handler writes -1 to the real socket of the context, and
+	 * a receive in another thread can still read it. poll() ignores a
+	 * negative descriptor and would wait for the whole timeout, forever
+	 * with SYS_FOREVER_MS.
+	 */
+	if (sock < 0) {
+		return -EBADF;
+	}
 
 	ret = zsock_poll(&fds, 1, timeout);
 	if (ret < 0) {
@@ -1204,7 +1272,8 @@ int websocket_recv_msg(int ws_sock, uint8_t *buf, size_t buf_len,
 
 	/* A CLOSE frame, final or not, is reported to the application like any
 	 * other message. The application answers it by closing the websocket,
-	 * which sends our CLOSE and releases the context.
+	 * which sends our CLOSE (unless the application sent a final one
+	 * already) and releases the context.
 	 */
 	return payload.count;
 }
@@ -1306,6 +1375,20 @@ static ssize_t websocket_recvfrom_ctx(void *obj, void *buf, size_t max_len,
 	return (ssize_t)websocket_recv(ctx, buf, max_len, timeout);
 }
 
+static int websocket_getpeername_ctx(void *obj, struct net_sockaddr *addr, net_socklen_t *addrlen)
+{
+	struct websocket_context *ctx = obj;
+
+	return zsock_getpeername(ctx->real_sock, addr, addrlen);
+}
+
+static int websocket_getsockname_ctx(void *obj, struct net_sockaddr *addr, net_socklen_t *addrlen)
+{
+	struct websocket_context *ctx = obj;
+
+	return zsock_getsockname(ctx->real_sock, addr, addrlen);
+}
+
 int websocket_register(int sock, uint8_t *recv_buf, size_t recv_buf_len)
 {
 	struct websocket_context *ctx;
@@ -1331,6 +1414,7 @@ int websocket_register(int sock, uint8_t *recv_buf, size_t recv_buf_len)
 	ctx->recv_buf.size = recv_buf_len;
 	ctx->is_client = 0;
 	ctx->tx_broken = 0;
+	ctx->close_sent = 0;
 
 	fd = zvfs_reserve_fd();
 	if (fd < 0) {
@@ -1385,6 +1469,7 @@ static struct websocket_context *websocket_search(int sock)
 int websocket_unregister(int sock)
 {
 	struct websocket_context *ctx;
+	int real_sock;
 
 	if (sock < 0) {
 		return -EINVAL;
@@ -1396,15 +1481,17 @@ int websocket_unregister(int sock)
 		return -ENOENT;
 	}
 
-	if (ctx->real_sock < 0) {
+	real_sock = ctx->real_sock;
+	if (real_sock < 0) {
 		return -EALREADY;
 	}
 
+	/* Closing the websocket releases the context, and websocket_register()
+	 * in another thread can take it again at once. Do not access ctx after
+	 * this point.
+	 */
 	(void)zsock_close(sock);
-	(void)zsock_close(ctx->real_sock);
-
-	ctx->real_sock = -1;
-	ctx->sock = -1;
+	(void)zsock_close(real_sock);
 
 	return 0;
 }
@@ -1415,9 +1502,14 @@ static const struct socket_op_vtable websocket_fd_op_vtable = {
 		.write = websocket_write_vmeth,
 		.close = websocket_close_vmeth,
 		.ioctl = websocket_ioctl_vmeth,
+		.poll_prepare = websocket_poll_prepare_vmeth,
+		.poll_update = websocket_poll_update_vmeth,
+		.poll_offload = websocket_poll_offload_vmeth,
 	},
 	.sendto = websocket_sendto_ctx,
 	.recvfrom = websocket_recvfrom_ctx,
+	.getpeername = websocket_getpeername_ctx,
+	.getsockname = websocket_getsockname_ctx,
 };
 
 void websocket_context_foreach(websocket_context_cb_t cb, void *user_data)

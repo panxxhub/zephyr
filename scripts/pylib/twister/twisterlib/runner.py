@@ -361,7 +361,7 @@ class CMake:
 
             if log_msg:
                 pattern = (
-                    r"region `(FLASH|ROM|RAM|ICCM|DCCM|SRAM|"
+                    r"region `(FLASH|ROM|RAM|ICCM|DCCM|ITCM|DTCM|SRAM|"
                     r"dram\d_\d_seg|iram\d_\d_seg|sram\d_\d_seg)' "
                     "overflowed by"
                 )
@@ -1185,6 +1185,7 @@ class ProjectBuilder(FilterBuilder):
         files_to_keep = self._get_binaries()
         files_to_keep.append(os.path.join('zephyr', 'runners.yaml'))
         files_to_keep.append(os.path.join('zephyr', 'edt.pickle'))
+        files_to_keep.append(os.path.join('zephyr', 'log_dictionary.json'))
 
         if self.instance.sysbuild and self.instance.domains:
             files_to_keep.append('domains.yaml')
@@ -1206,7 +1207,8 @@ class ProjectBuilder(FilterBuilder):
             os.path.join(domain, 'Makefile'),
             os.path.join(domain, 'zephyr', '.config'),
             os.path.join(domain, 'zephyr', 'runners.yaml'),
-            os.path.join(domain, 'zephyr', 'edt.pickle')
+            os.path.join(domain, 'zephyr', 'edt.pickle'),
+            os.path.join(domain, 'zephyr', 'log_dictionary.json')
             ]
         return allow
 
@@ -1688,6 +1690,8 @@ class ProjectBuilder(FilterBuilder):
             harness: Harness = HarnessImporter.get_harness(instance.testsuite.harness.capitalize())
             try:
                 harness.configure(instance)
+                # A harness that runs several things at once takes its extra jobs from here
+                harness.jobserver = self.jobserver
             except ConfigurationError as error:
                 instance.status = TwisterStatus.ERROR
                 instance.reason = str(error)
@@ -2160,6 +2164,15 @@ class TwisterRunner:
                         self.results,
                         decrement=True
                     )
+                    # Testcase results from the failed attempt must not survive
+                    # into the retry: cases that do not report on the retry
+                    # (for example ones not built into the image) would keep a
+                    # stale "blocked" or "failed" status inside a passing suite.
+                    for case in instance.testcases:
+                        case.status = TwisterStatus.NONE
+                        case.reason = None
+                        case.duration = 0
+                        case.output = ""
 
                 # Check if cmake package_helper script can be run in advance.
                 instance.filter_stages = []

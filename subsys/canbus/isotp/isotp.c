@@ -683,8 +683,6 @@ int isotp_bind(struct isotp_recv_ctx *rctx, const struct device *can_dev,
 
 void isotp_unbind(struct isotp_recv_ctx *rctx)
 {
-	struct net_buf *buf;
-
 	if (rctx->filter_id >= 0 && rctx->can_dev) {
 		can_remove_rx_filter(rctx->can_dev, rctx->filter_id);
 	}
@@ -696,9 +694,7 @@ void isotp_unbind(struct isotp_recv_ctx *rctx)
 
 	rctx->state = ISOTP_RX_STATE_UNBOUND;
 
-	while ((buf = k_fifo_get(&rctx->fifo, K_NO_WAIT))) {
-		net_buf_unref(buf);
-	}
+	net_buf_fifo_purge(&rctx->fifo);
 
 	k_fifo_cancel_wait(&rctx->fifo);
 
@@ -1153,12 +1149,12 @@ static void send_state_machine(struct isotp_send_ctx *sctx)
 
 		if (sctx->has_callback) {
 			sctx->fin_cb.cb(sctx->error_nr, sctx->fin_cb.arg);
+			sctx->state = ISOTP_TX_STATE_RESET;
 			free_send_ctx(&sctx);
 		} else {
 			k_sem_give(&sctx->fin_sem);
 		}
 
-		sctx->state = ISOTP_TX_STATE_RESET;
 		break;
 
 	default:
@@ -1292,6 +1288,7 @@ static int send(struct isotp_send_ctx *sctx, const struct device *can_dev,
 	if (!complete_cb) {
 		k_sem_take(&sctx->fin_sem, K_FOREVER);
 		ret = sctx->error_nr;
+		sctx->state = ISOTP_TX_STATE_RESET;
 		free_send_ctx(&sctx);
 		return ret;
 	}

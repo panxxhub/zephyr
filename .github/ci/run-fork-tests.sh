@@ -42,7 +42,7 @@ python3 scripts/twister -p qemu_cortex_a9 \
   -O twister-out/mmu-smp
 
 # Every scenario here is a two-CPU SMP image making assertions about elapsed
-# wall-clock time. Running all five at once puts ten vCPUs on a four-core
+# wall-clock time. Running all scenarios at once can overload a four-core
 # runner, where they starve each other; bound the concurrency instead.
 python3 scripts/twister -p qemu_cortex_a9 --jobs 2 \
   -T tests/drivers/timer/cortex_a9_cpu0 --inline-logs --post-build-checks \

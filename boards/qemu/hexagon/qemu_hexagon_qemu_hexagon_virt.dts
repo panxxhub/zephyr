@@ -27,6 +27,15 @@
 			reg = <0>;
 			device_type = "cpu";
 			clock-frequency = <1000000>;
+			cpu-power-states = <&idle>;
+		};
+
+		power-states {
+			idle: idle {
+				compatible = "zephyr,power-state";
+				power-state-name = "suspend-to-idle";
+				min-residency-us = <1000>;
+			};
 		};
 	};
 
@@ -61,6 +70,21 @@
 			compatible = "qcom,hvm-timer";
 			reg = <0xab000000 0x1000>;
 			interrupts = <0x0c 0x00>;
+		};
+	};
+
+	/*
+	 * H2 hypervisor's own code and data (not Zephyr-owned memory).
+	 * Declared here so arch/hexagon/core/hvm_event_vectors.S can
+	 * derive its guest-mode identity mapping from devicetree.
+	 */
+	reserved-memory {
+		ranges;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		hvm_kernel: hvm-kernel@9b800000 {
+			reg = <0x9b800000 DT_SIZE_M(8)>;
 		};
 	};
 

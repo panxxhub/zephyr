@@ -52,7 +52,7 @@ static const uint16_t frame_lengths[] = {
 struct loopback_fixture {
 	const struct device *dev;
 	struct net_if *iface;
-	const struct ethernet_api *api;
+	const struct ethernet_driver_api *api;
 	uint32_t saved_nwctrl;
 };
 
@@ -83,7 +83,7 @@ static void *setup(void)
 
 	fixture.iface = net_if_lookup_by_dev(fixture.dev);
 	zassert_not_null(fixture.iface, "no interface for the GEM");
-	fixture.api = fixture.dev->api;
+	fixture.api = DEVICE_API_GET(ethernet, fixture.dev);
 
 	/* The emulated PHY negotiates a moment after boot. */
 	for (int i = 0; i < 500 && !net_if_is_carrier_ok(fixture.iface); i++) {
@@ -370,12 +370,12 @@ ZTEST(xlnx_gem_loopback, test_checksum_offload_is_reported)
 
 	zassert_ok(fixture.api->get_config(fixture.dev, fixture.iface,
 					   ETHERNET_CONFIG_TYPE_TX_CHECKSUM_SUPPORT, &config));
-	zassert_equal(config.chksum_support,
-		      offload ? (ETHERNET_CHECKSUM_SUPPORT_IPV4_HEADER |
-				 ETHERNET_CHECKSUM_SUPPORT_IPV6_HEADER |
-				 ETHERNET_CHECKSUM_SUPPORT_TCP |
-				 ETHERNET_CHECKSUM_SUPPORT_UDP)
-			      : ETHERNET_CHECKSUM_SUPPORT_NONE);
+	zassert_equal(
+		config.chksum_support,
+		offload ? (ETHERNET_CHECKSUM_SUPPORT_IPV4_HEADER |
+			   ETHERNET_CHECKSUM_SUPPORT_IPV4_TCP | ETHERNET_CHECKSUM_SUPPORT_IPV4_UDP |
+			   ETHERNET_CHECKSUM_SUPPORT_IPV6_TCP | ETHERNET_CHECKSUM_SUPPORT_IPV6_UDP)
+			: ETHERNET_CHECKSUM_SUPPORT_NONE);
 
 	/* The stack skips exactly the checksums the controller computes. */
 	zassert_equal(net_if_need_calc_tx_checksum(fixture.iface, NET_IF_CHECKSUM_IPV4_UDP),

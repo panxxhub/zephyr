@@ -78,6 +78,7 @@
 		interrupt-names = "common";
 		clocks = <&syscon MCUX_FLEXCAN1_CLK>;
 		number-of-mb = <32>;
+		timing-registers = "encbt";
 		status = "disabled";
 	};
 
@@ -87,6 +88,8 @@
 		operation-mode = "low_noise";
 		functional-mode = "follower";
 		clocks = <&syscon MCUX_OPAMP0_CLK>;
+		power-domains = <&core_domain>;
+		zephyr,disabling-power-states = <&powerdown &deeppowerdown>;
 		status = "disabled";
 	};
 
@@ -107,6 +110,8 @@
 		operation-mode = "low_noise";
 		functional-mode = "follower";
 		clocks = <&syscon MCUX_OPAMP1_CLK>;
+		power-domains = <&core_domain>;
+		zephyr,disabling-power-states = <&powerdown &deeppowerdown>;
 		status = "disabled";
 	};
 
@@ -125,6 +130,8 @@
 		operation-mode = "low_noise";
 		functional-mode = "follower";
 		clocks = <&syscon MCUX_OPAMP2_CLK>;
+		power-domains = <&core_domain>;
+		zephyr,disabling-power-states = <&powerdown &deeppowerdown>;
 		status = "disabled";
 	};
 };

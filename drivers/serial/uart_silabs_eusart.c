@@ -238,6 +238,8 @@ static void eusart_pm_notifier_register(const struct device *dev)
 
 static int eusart_poll_in(const struct device *dev, unsigned char *c)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 
 	if (sl_hal_eusart_get_status(config->eusart) & EUSART_STATUS_RXFL) {
@@ -250,6 +252,8 @@ static int eusart_poll_in(const struct device *dev, unsigned char *c)
 
 static void eusart_poll_out(const struct device *dev, unsigned char c)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 #ifdef CONFIG_PM
 	struct eusart_data *data = dev->data;
@@ -273,6 +277,8 @@ static void eusart_poll_out(const struct device *dev, unsigned char c)
 
 static int eusart_err_check(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 	uint32_t flags = sl_hal_eusart_get_pending_interrupts(config->eusart);
 	int err = 0;
@@ -334,6 +340,8 @@ static void eusart_irq_tx_abort_drain(const struct device *dev)
 
 static int eusart_fifo_fill(const struct device *dev, const uint8_t *tx_data, int len)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 	struct eusart_data *data = dev->data;
 	int i = 0;
@@ -355,6 +363,8 @@ static int eusart_fifo_fill(const struct device *dev, const uint8_t *tx_data, in
 
 static int eusart_fifo_read(const struct device *dev, uint8_t *rx_data, const int len)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 	int i = 0;
 
@@ -371,6 +381,8 @@ static int eusart_fifo_read(const struct device *dev, uint8_t *rx_data, const in
 
 static void eusart_irq_tx_enable(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 	struct eusart_data *data = dev->data;
 	k_spinlock_key_t key = k_spin_lock(&data->tx_lock);
@@ -389,6 +401,8 @@ static void eusart_irq_tx_enable(const struct device *dev)
 
 static void eusart_irq_tx_disable(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 	struct eusart_data *data = dev->data;
 	k_spinlock_key_t key = k_spin_lock(&data->tx_lock);
@@ -413,11 +427,15 @@ static void eusart_irq_tx_disable(const struct device *dev)
 
 static int eusart_irq_tx_complete(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	return eusart_irq_tx_busy(dev) ? 0 : 1;
 }
 
 static int eusart_irq_tx_ready(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 
 	return (sl_hal_eusart_get_enabled_pending_interrupts(config->eusart) & EUSART_IF_TXFL);
@@ -425,6 +443,8 @@ static int eusart_irq_tx_ready(const struct device *dev)
 
 static void eusart_irq_rx_enable(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 
 	eusart_pm_lock_get(dev, EUSART_PM_LOCK_RX);
@@ -434,6 +454,8 @@ static void eusart_irq_rx_enable(const struct device *dev)
 
 static void eusart_irq_rx_disable(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 
 	sl_hal_eusart_disable_interrupts(config->eusart, EUSART_IEN_RXFL);
@@ -443,6 +465,8 @@ static void eusart_irq_rx_disable(const struct device *dev)
 
 static int eusart_irq_rx_ready(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 
 	return sl_hal_eusart_get_enabled_pending_interrupts(config->eusart) & EUSART_IF_RXFL;
@@ -450,6 +474,8 @@ static int eusart_irq_rx_ready(const struct device *dev)
 
 static void eusart_irq_err_enable(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 
 	sl_hal_eusart_clear_interrupts(config->eusart,
@@ -460,6 +486,8 @@ static void eusart_irq_err_enable(const struct device *dev)
 
 static void eusart_irq_err_disable(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 
 	sl_hal_eusart_disable_interrupts(config->eusart,
@@ -470,12 +498,16 @@ static void eusart_irq_err_disable(const struct device *dev)
 
 static int eusart_irq_is_pending(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	return eusart_irq_tx_ready(dev) || eusart_irq_rx_ready(dev);
 }
 
 static void eusart_irq_callback_set(const struct device *dev, uart_irq_callback_user_data_t cb,
 				    void *cb_data)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	struct eusart_data *data = dev->data;
 
 	data->callback = cb;
@@ -607,6 +639,8 @@ static void eusart_async_evt_rx_buf_request(struct eusart_data *data)
 static int eusart_async_callback_set(const struct device *dev, uart_callback_t callback,
 				     void *user_data)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	struct eusart_data *data = dev->data;
 
 	data->async_cb = callback;
@@ -714,6 +748,8 @@ __maybe_unused static void eusart_dma_tx_cb(const struct device *dma_dev, void *
 static int eusart_async_tx(const struct device *dev, const uint8_t *tx_data, size_t buf_size,
 			   int32_t timeout)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 	struct eusart_data *data = dev->data;
 	int ret;
@@ -763,6 +799,8 @@ static int eusart_async_tx(const struct device *dev, const uint8_t *tx_data, siz
 
 static int eusart_async_tx_abort(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 	struct eusart_data *data = dev->data;
 	size_t tx_buffer_length = data->dma_tx.buffer_length;
@@ -794,6 +832,8 @@ static int eusart_async_tx_abort(const struct device *dev)
 static int eusart_async_rx_enable(const struct device *dev, uint8_t *rx_buf, size_t buf_size,
 				  int32_t timeout)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 	struct eusart_data *data = dev->data;
 	unsigned int key;
@@ -857,6 +897,8 @@ static int eusart_async_rx_enable(const struct device *dev, uint8_t *rx_buf, siz
 
 static int eusart_async_rx_disable(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 	EUSART_TypeDef *eusart = config->eusart;
 	struct eusart_data *data = dev->data;
@@ -900,6 +942,8 @@ static int eusart_async_rx_disable(const struct device *dev)
 
 static int eusart_async_rx_buf_rsp(const struct device *dev, uint8_t *buf, size_t len)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	struct eusart_data *data = dev->data;
 	unsigned int key;
 	int ret;
@@ -1086,6 +1130,8 @@ static uint32_t eusart_async_isr(const struct device *dev, uint32_t flags)
 
 static void eusart_isr(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	const struct eusart_config *config = dev->config;
 	__maybe_unused uint32_t flags;
 
@@ -1150,21 +1196,37 @@ static sl_hal_eusart_hw_flow_control_t eusart_cfg2ll_hwctrl(enum uart_config_flo
 	return SL_HAL_EUSART_HW_FLOW_CONTROL_NONE;
 }
 
-static int eusart_configure_peripheral(const struct device *dev, bool enable)
+static int eusart_oversampling(uint32_t clock_rate, uint32_t baudrate, sl_hal_eusart_ovs_t *ovs)
+{
+	static const struct {
+		uint8_t factor;
+		sl_hal_eusart_ovs_t ovs;
+	} options[] = {
+		{16, SL_HAL_EUSART_OVS_16},
+		{8, SL_HAL_EUSART_OVS_8},
+		{6, SL_HAL_EUSART_OVS_6},
+		{4, SL_HAL_EUSART_OVS_4},
+	};
+
+	ARRAY_FOR_EACH(options, i) {
+		if (baudrate <= clock_rate / options[i].factor) {
+			*ovs = options[i].ovs;
+			return 0;
+		}
+	}
+
+	return -ENOTSUP;
+}
+
+static void eusart_configure_peripheral(const struct device *dev, uint32_t clock_rate,
+					sl_hal_eusart_ovs_t ovs, bool enable)
 {
 	sl_hal_eusart_uart_advanced_init_t advanced_init = SL_HAL_EUSART_UART_ADVANCED_INIT_DEFAULT;
 	sl_hal_eusart_uart_init_t init = SL_HAL_EUSART_UART_INIT_DEFAULT_HF;
 	const struct eusart_config *config = dev->config;
 	const struct eusart_data *data = dev->data;
-	uint32_t clock_rate;
-	int err;
 
-	err = clock_control_get_rate(config->clock_dev, (clock_control_subsys_t)&config->clock_cfg,
-				     &clock_rate);
-	if (err < 0) {
-		return err;
-	}
-
+	init.oversampling = ovs;
 	init.clock_div = sl_hal_eusart_uart_calculate_clock_div(clock_rate,
 								data->uart_cfg.baudrate,
 								init.oversampling);
@@ -1185,19 +1247,24 @@ static int eusart_configure_peripheral(const struct device *dev, bool enable)
 		sl_hal_eusart_enable_tx(config->eusart);
 		sl_hal_eusart_enable_rx(config->eusart);
 	}
-
-	return 0;
 }
 
 #ifdef CONFIG_UART_USE_RUNTIME_CONFIGURE
 static int eusart_configure(const struct device *dev, const struct uart_config *cfg)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
+	const struct eusart_config *config = dev->config;
 	struct eusart_data *data = dev->data;
 	struct uart_config *uart_cfg = &data->uart_cfg;
+	sl_hal_eusart_ovs_t ovs;
+	uint32_t clock_rate;
+	unsigned int key;
+	uint32_t ien;
 	int err;
 
 #ifdef CONFIG_UART_SILABS_EUSART_ASYNC
-	if (data->dma_rx.enabled || data->dma_tx.enabled) {
+	if (data->dma_rx.enabled || (data->dma_tx.buffer_length > 0U)) {
 		return -EBUSY;
 	}
 #endif
@@ -1219,22 +1286,39 @@ static int eusart_configure(const struct device *dev, const struct uart_config *
 		return -EINVAL;
 	}
 
+	err = clock_control_get_rate(config->clock_dev, (clock_control_subsys_t)&config->clock_cfg,
+				     &clock_rate);
+	if (err < 0) {
+		return err;
+	}
+
+	err = eusart_oversampling(clock_rate, cfg->baudrate, &ovs);
+	if (err < 0) {
+		return err;
+	}
+
 	*uart_cfg = *cfg;
 
 #ifdef CONFIG_UART_INTERRUPT_DRIVEN
 	eusart_irq_tx_abort_drain(dev);
 #endif
 
-	err = eusart_configure_peripheral(dev, true);
-	if (err < 0) {
-		return err;
-	}
+	key = irq_lock();
+	ien = config->eusart->IEN;
+	config->eusart->IEN = 0;
+	irq_unlock(key);
+
+	eusart_configure_peripheral(dev, clock_rate, ovs, true);
+
+	config->eusart->IEN = ien;
 
 	return 0;
 };
 
 static int eusart_config_get(const struct device *dev, struct uart_config *cfg)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	struct eusart_data *data = dev->data;
 	struct uart_config *uart_cfg = &data->uart_cfg;
 
@@ -1246,8 +1330,13 @@ static int eusart_config_get(const struct device *dev, struct uart_config *cfg)
 
 static int eusart_init(const struct device *dev)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	int err;
 	const struct eusart_config *config = dev->config;
+	const struct eusart_data *data = dev->data;
+	sl_hal_eusart_ovs_t ovs;
+	uint32_t clock_rate;
 
 	/* The peripheral and gpio clock are already enabled from soc and gpio driver */
 	/* Enable EUSART clock */
@@ -1256,10 +1345,18 @@ static int eusart_init(const struct device *dev)
 		return err;
 	}
 
-	err = eusart_configure_peripheral(dev, false);
+	err = clock_control_get_rate(config->clock_dev, (clock_control_subsys_t)&config->clock_cfg,
+				     &clock_rate);
 	if (err < 0) {
 		return err;
 	}
+
+	err = eusart_oversampling(clock_rate, data->uart_cfg.baudrate, &ovs);
+	if (err < 0) {
+		return err;
+	}
+
+	eusart_configure_peripheral(dev, clock_rate, ovs, false);
 
 	config->irq_config_func(dev);
 
@@ -1279,6 +1376,8 @@ static int eusart_init(const struct device *dev)
 
 static int eusart_pm_action(const struct device *dev, enum pm_device_action action)
 {
+	DEVICE_DT_INST_ASSUME_ANY(dev);
+
 	__maybe_unused struct eusart_data *data = dev->data;
 	const struct eusart_config *config = dev->config;
 	int err;

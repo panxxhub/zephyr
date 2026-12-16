@@ -464,6 +464,11 @@ enum dns_resolve_status {
  * DNS resolving. The resolver can call this callback multiple times, one
  * for each resolved address.
  *
+ * The callback is called from the thread that receives the DNS responses. For
+ * a query that times out it is called from the networking work queue, or from
+ * the system work queue if CONFIG_NET_DEDICATED_WORKQUEUE is disabled. Cached
+ * and numeric results and canceled queries call it from the calling thread.
+ *
  * @param status The status of the query:
  *  DNS_EAI_INPROGRESS returned for each resolved address
  *  DNS_EAI_ALLDONE    mark end of the resolving, info is set to NULL in
@@ -741,6 +746,18 @@ int dns_resolve_close(struct dns_resolve_context *ctx);
  * @retval false The context is not active, or ctx is NULL.
  */
 bool dns_resolve_is_active(struct dns_resolve_context *ctx);
+
+/**
+ * @brief Get the address families of the unicast DNS servers of a context.
+ *
+ * @param ctx DNS context that dns_resolve_init() has been called on, or NULL.
+ * @param if_index Interface index the servers are bound to, or 0 for servers
+ *                 not bound to an interface.
+ *
+ * @return Bitmask of BIT(NET_AF_INET) and BIT(NET_AF_INET6), 0 if the context
+ *         is not active or ctx is NULL.
+ */
+uint32_t dns_resolve_get_server_families(struct dns_resolve_context *ctx, int if_index);
 
 /**
  * @brief Reconfigure DNS resolving context.

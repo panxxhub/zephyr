@@ -16,8 +16,12 @@ supported:
   - entropy
   - flash
   - gpio
+  - hwinfo
   - i2c
+  - interrupt_controller
   - pinctrl
+  - pwm
+  - reset
   - rtc
   - spi
   - uart

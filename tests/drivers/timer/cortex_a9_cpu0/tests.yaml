@@ -15,6 +15,11 @@ tests:
   drivers.timer.cortex_a9.cpu0:
     extra_configs:
       - CONFIG_TIMEOUT_ANNOUNCE_CPU0=y
+  drivers.timer.cortex_a9.cpu0.long_wait:
+    extra_configs:
+      - CONFIG_TIMEOUT_ANNOUNCE_CPU0=y
+      - CONFIG_TIMEOUT_64BIT=y
+      - CONFIG_SYSTEM_CLOCK_LONG_WAIT=y
   drivers.timer.cortex_a9.all_cpus: {}
   drivers.timer.cortex_a9.cpu0.periodic:
     extra_configs:

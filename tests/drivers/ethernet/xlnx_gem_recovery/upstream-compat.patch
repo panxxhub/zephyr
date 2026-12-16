@@ -1,84 +1,154 @@
 SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
 SPDX-License-Identifier: Apache-2.0
 
-diff --git a/drivers/ethernet/eth_xlnx_gem.c b/drivers/ethernet/eth_xlnx_gem.c
-index b75c8b26497..24e538d94c2 100644
 --- a/drivers/ethernet/eth_xlnx_gem.c
 +++ b/drivers/ethernet/eth_xlnx_gem.c
-@@ -696 +696 @@ static int eth_xlnx_gem_send(const struct device *dev, struct net_pkt *pkt)
+@@ -123 +123 @@ SYS_INIT(eth_xlnx_gem_workq_start, POST_KERNEL, CONFIG_ETH_INIT_PRIORITY);
+-static const struct ethernet_api eth_xlnx_gem_apis = {
++static DEVICE_API(ethernet, eth_xlnx_gem_apis) = {
+@@ -174,0 +175,2 @@ static int eth_xlnx_gem_dev_init(const struct device *dev)
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -255,0 +258,3 @@ static void eth_xlnx_gem_iface_init(struct net_if *iface)
++
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -304,0 +310,2 @@ static void eth_xlnx_gem_isr(const struct device *dev)
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -684,0 +692,2 @@ static int eth_xlnx_gem_send(const struct device *dev, struct net_pkt *pkt)
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -696 +705 @@ static int eth_xlnx_gem_send(const struct device *dev, struct net_pkt *pkt)
 -	uint32_t reg_ctrl;
 +	mem_addr_t reg_ctrl;
-@@ -789 +789 @@ claim_bds:
+@@ -789 +798 @@ claim_bds:
 -	reg_ctrl = (uint32_t)(&dev_data->tx_bd_ring.first_bd[curr_bd_idx].ctrl);
 +	reg_ctrl = POINTER_TO_UINT(&dev_data->tx_bd_ring.first_bd[curr_bd_idx].ctrl);
-@@ -827 +827,2 @@ claim_bds:
+@@ -827 +836,2 @@ claim_bds:
 -			reg_ctrl = (uint32_t)(&dev_data->tx_bd_ring.first_bd[curr_bd_idx].ctrl);
 +			reg_ctrl = POINTER_TO_UINT(
 +				&dev_data->tx_bd_ring.first_bd[curr_bd_idx].ctrl);
-@@ -853 +854 @@ claim_bds:
+@@ -853 +863 @@ claim_bds:
 -		reg_ctrl = (uint32_t)(&dev_data->tx_bd_ring.first_bd[curr_bd_idx].ctrl);
 +		reg_ctrl = POINTER_TO_UINT(&dev_data->tx_bd_ring.first_bd[curr_bd_idx].ctrl);
-@@ -1799 +1800 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
+@@ -866,5 +875,0 @@ claim_bds:
+-#ifdef CONFIG_NET_STATISTICS_ETHERNET
+-	dev_data->stats.bytes.sent += tx_data_length;
+-	dev_data->stats.pkts.tx++;
+-#endif
+-
+@@ -913,0 +919,2 @@ static int eth_xlnx_gem_start_device(const struct device *dev,
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -957,0 +965,2 @@ static int eth_xlnx_gem_stop_device(const struct device *dev,
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -997,0 +1007,2 @@ static enum ethernet_hw_caps eth_xlnx_gem_get_capabilities(
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -1025,0 +1037,2 @@ static const struct device *eth_xlnx_gem_get_phy(const struct device *dev,
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -1055,0 +1069,2 @@ static int eth_xlnx_gem_get_config(const struct device *dev,
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -1062,3 +1077,4 @@ static int eth_xlnx_gem_get_config(const struct device *dev,
+-						 ETHERNET_CHECKSUM_SUPPORT_IPV6_HEADER |
+-						 ETHERNET_CHECKSUM_SUPPORT_TCP |
+-						 ETHERNET_CHECKSUM_SUPPORT_UDP;
++						 ETHERNET_CHECKSUM_SUPPORT_IPV4_TCP |
++						 ETHERNET_CHECKSUM_SUPPORT_IPV4_UDP |
++						 ETHERNET_CHECKSUM_SUPPORT_IPV6_TCP |
++						 ETHERNET_CHECKSUM_SUPPORT_IPV6_UDP;
+@@ -1072,3 +1088,4 @@ static int eth_xlnx_gem_get_config(const struct device *dev,
+-						 ETHERNET_CHECKSUM_SUPPORT_IPV6_HEADER |
+-						 ETHERNET_CHECKSUM_SUPPORT_TCP |
+-						 ETHERNET_CHECKSUM_SUPPORT_UDP;
++						 ETHERNET_CHECKSUM_SUPPORT_IPV4_TCP |
++						 ETHERNET_CHECKSUM_SUPPORT_IPV4_UDP |
++						 ETHERNET_CHECKSUM_SUPPORT_IPV6_TCP |
++						 ETHERNET_CHECKSUM_SUPPORT_IPV6_UDP;
+@@ -1104,0 +1122,2 @@ static int eth_xlnx_gem_set_config(const struct device *dev,
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -1147,0 +1167,2 @@ static struct net_stats_eth *eth_xlnx_gem_get_stats(const struct device *dev,
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -1799 +1820 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
 -		uint32_t addr = (uint32_t)dev_data->first_rx_buffer +
 +		uint32_t addr = (uint32_t)POINTER_TO_UINT(dev_data->first_rx_buffer) +
-@@ -1807 +1808 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
+@@ -1807 +1828 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
 -	uint32_t last_rx_addr = (uint32_t)dev_data->first_rx_buffer +
 +	uint32_t last_rx_addr = (uint32_t)POINTER_TO_UINT(dev_data->first_rx_buffer) +
-@@ -1824 +1825 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
+@@ -1824 +1845 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
 -		bdptr->addr = (uint32_t)dev_data->first_tx_buffer +
 +		bdptr->addr = (uint32_t)POINTER_TO_UINT(dev_data->first_tx_buffer) +
-@@ -1830 +1831 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
+@@ -1830 +1851 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
 -	bdptr->addr = (uint32_t)dev_data->first_tx_buffer +
 +	bdptr->addr = (uint32_t)POINTER_TO_UINT(dev_data->first_tx_buffer) +
-@@ -1843,2 +1844,2 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
+@@ -1843,2 +1864,2 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
 -	bdptr->addr = (uint32_t)dev_data->rx_tie_off_buffer | ETH_XLNX_GEM_RX_BD_USED_BIT |
 -		      ETH_XLNX_GEM_RX_BD_WRAP_BIT;
 +	bdptr->addr = (uint32_t)POINTER_TO_UINT(dev_data->rx_tie_off_buffer) |
 +		      ETH_XLNX_GEM_RX_BD_USED_BIT | ETH_XLNX_GEM_RX_BD_WRAP_BIT;
-@@ -1848 +1849 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
+@@ -1848 +1869 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
 -	bdptr->addr = (uint32_t)dev_data->tx_tie_off_buffer;
 +	bdptr->addr = (uint32_t)POINTER_TO_UINT(dev_data->tx_tie_off_buffer);
-@@ -1868 +1869 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
+@@ -1868 +1889 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
 -	sys_write32((uint32_t)dev_data->rx_bd_ring.first_bd,
 +	sys_write32((uint32_t)POINTER_TO_UINT(dev_data->rx_bd_ring.first_bd),
-@@ -1870 +1871 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
+@@ -1870 +1891 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
 -	sys_write32((uint32_t)dev_data->tx_bd_ring.first_bd,
 +	sys_write32((uint32_t)POINTER_TO_UINT(dev_data->tx_bd_ring.first_bd),
-@@ -1874 +1875 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
+@@ -1874 +1895 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
 -	sys_write32((uint32_t)dev_data->rx_bd_ring.tie_off_bd,
 +	sys_write32((uint32_t)POINTER_TO_UINT(dev_data->rx_bd_ring.tie_off_bd),
-@@ -1877 +1878 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
+@@ -1877 +1898 @@ static void eth_xlnx_gem_configure_buffers(const struct device *dev)
 -	sys_write32((uint32_t)dev_data->tx_bd_ring.tie_off_bd,
 +	sys_write32((uint32_t)POINTER_TO_UINT(dev_data->tx_bd_ring.tie_off_bd),
-@@ -1991,2 +1992,2 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
+@@ -1969,0 +1991,2 @@ static void eth_xlnx_gem_rx_pending_work(struct k_work *item)
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -1991,2 +2014,2 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
 -	uint32_t reg_addr;
 -	uint32_t reg_ctrl;
 +	mem_addr_t reg_addr;
 +	mem_addr_t reg_ctrl;
-@@ -2013,2 +2014,2 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
+@@ -2013,2 +2036,2 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
 -		reg_addr = (uint32_t)(&dev_data->rx_bd_ring.first_bd[first_bd_idx].addr);
 -		reg_ctrl = (uint32_t)(&dev_data->rx_bd_ring.first_bd[first_bd_idx].ctrl);
 +		reg_addr = POINTER_TO_UINT(&dev_data->rx_bd_ring.first_bd[first_bd_idx].addr);
 +		reg_ctrl = POINTER_TO_UINT(&dev_data->rx_bd_ring.first_bd[first_bd_idx].ctrl);
-@@ -2050 +2051,2 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
+@@ -2050 +2073,2 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
 -			reg_ctrl = (uint32_t)(&dev_data->rx_bd_ring.first_bd[last_bd_idx].ctrl);
 +			reg_ctrl = POINTER_TO_UINT(
 +				&dev_data->rx_bd_ring.first_bd[last_bd_idx].ctrl);
-@@ -2099,2 +2101,2 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
+@@ -2099,2 +2123,2 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
 -				net_pkt_write(pkt, (const void *)
 -					      (dev_data->rx_bd_ring.first_bd[curr_bd_idx].addr &
 +				net_pkt_write(pkt, UINT_TO_POINTER(
 +					      dev_data->rx_bd_ring.first_bd[curr_bd_idx].addr &
-@@ -2111 +2113,2 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
+@@ -2111 +2135,2 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
 -			reg_addr = (uint32_t)(&dev_data->rx_bd_ring.first_bd[curr_bd_idx].addr);
 +			reg_addr = POINTER_TO_UINT(
 +				&dev_data->rx_bd_ring.first_bd[curr_bd_idx].addr);
-@@ -2196 +2199 @@ static void eth_xlnx_gem_handle_tx_done(const struct device *dev)
+@@ -2127,6 +2151,0 @@ static void eth_xlnx_gem_handle_rx_pending(const struct device *dev)
+-#ifdef CONFIG_NET_STATISTICS_ETHERNET
+-			else {
+-				dev_data->stats.bytes.received += rx_data_length;
+-				dev_data->stats.pkts.rx++;
+-			}
+-#endif
+@@ -2174,0 +2194,2 @@ static void eth_xlnx_gem_tx_done_work(struct k_work *item)
++	DEVICE_DT_INST_ASSUME_ANY(dev);
++
+@@ -2196 +2217 @@ static void eth_xlnx_gem_handle_tx_done(const struct device *dev)
 -	uint32_t reg_ctrl;
 +	mem_addr_t reg_ctrl;
-@@ -2264 +2267 @@ static void eth_xlnx_gem_handle_tx_done(const struct device *dev)
+@@ -2264 +2285 @@ static void eth_xlnx_gem_handle_tx_done(const struct device *dev)
 -	reg_ctrl = (uint32_t)(&dev_data->tx_bd_ring.first_bd[curr_bd_idx].ctrl);
 +	reg_ctrl = POINTER_TO_UINT(&dev_data->tx_bd_ring.first_bd[curr_bd_idx].ctrl);
-@@ -2294 +2297 @@ static void eth_xlnx_gem_handle_tx_done(const struct device *dev)
+@@ -2294 +2315 @@ static void eth_xlnx_gem_handle_tx_done(const struct device *dev)
 -		reg_ctrl = (uint32_t)(&dev_data->tx_bd_ring.first_bd[curr_bd_idx].ctrl);
 +		reg_ctrl = POINTER_TO_UINT(&dev_data->tx_bd_ring.first_bd[curr_bd_idx].ctrl);

@@ -13,10 +13,11 @@
 
 LOG_MODULE_REGISTER(video_controls, CONFIG_VIDEO_LOG_LEVEL);
 
-/* By definition, the cluster is in manual mode if the primary control value is 0 */
+/* The cluster is in manual mode if the primary control holds the value given at clustering */
 static inline bool is_cluster_manual(const struct video_ctrl *primary)
 {
-	return primary->type == VIDEO_CTRL_TYPE_INTEGER64 ? primary->val64 == 0 : primary->val == 0;
+	return primary->type == VIDEO_CTRL_TYPE_INTEGER64 ? primary->val64 == primary->manual_val
+							  : primary->val == primary->manual_val;
 }
 
 int video_cluster_ctrl(struct video_ctrl *ctrls, uint8_t sz)
@@ -40,7 +41,8 @@ int video_cluster_ctrl(struct video_ctrl *ctrls, uint8_t sz)
 	return 0;
 }
 
-int video_auto_cluster_ctrl(struct video_ctrl *ctrls, uint8_t sz, bool set_volatile)
+int video_auto_cluster_ctrl(struct video_ctrl *ctrls, uint8_t sz, int32_t manual_val,
+			    bool set_volatile)
 {
 	int ret;
 
@@ -55,6 +57,7 @@ int video_auto_cluster_ctrl(struct video_ctrl *ctrls, uint8_t sz, bool set_volat
 	}
 
 	ctrls->is_auto = true;
+	ctrls->manual_val = manual_val;
 	ctrls->has_volatiles = set_volatile;
 	ctrls->flags |= VIDEO_CTRL_FLAG_UPDATE;
 
@@ -154,16 +157,19 @@ int video_set_ctrl(const struct device *dev, struct video_control *control)
 		return -EACCES;
 	}
 
-	if (ctrl->type == VIDEO_CTRL_TYPE_INTEGER64
-		    ? !IN_RANGE(control->val64, ctrl->range.min64, ctrl->range.max64)
-		    : !IN_RANGE(control->val, ctrl->range.min, ctrl->range.max)) {
+	/* A button holds no value, so there is no range to check */
+	if (ctrl->type != VIDEO_CTRL_TYPE_BUTTON &&
+	    (ctrl->type == VIDEO_CTRL_TYPE_INTEGER64
+		     ? !IN_RANGE(control->val64, ctrl->range.min64, ctrl->range.max64)
+		     : !IN_RANGE(control->val, ctrl->range.min, ctrl->range.max))) {
 		LOG_ERR("Control id 0x%08x value is invalid for %s", control->id, dev->name);
 		return -ERANGE;
 	}
 
-	/* No new value */
-	if (ctrl->type == VIDEO_CTRL_TYPE_INTEGER64 ? ctrl->val64 == control->val64
-						    : ctrl->val == control->val) {
+	/* No new value, unless the control is executed on each write */
+	if ((ctrl->type == VIDEO_CTRL_TYPE_INTEGER64 ? ctrl->val64 == control->val64
+						     : ctrl->val == control->val) &&
+	    (ctrl->flags & VIDEO_CTRL_FLAG_EXECUTE_ON_WRITE) == 0) {
 		return 0;
 	}
 
@@ -394,6 +400,9 @@ fill_query:
 		cq->int_menu = ctrl->int_menu;
 	}
 	cq->name = video_get_ctrl_name(cq->id);
+	if (cq->name == NULL) {
+		cq->name = ctrl->name;
+	}
 
 	return 0;
 }
@@ -402,7 +411,7 @@ void video_print_ctrl(const struct video_ctrl_query *const cq)
 {
 	const char *type = NULL;
 	char buf[11];
-	int ret;
+	int ret = 0;
 
 	if (cq == NULL || cq->dev == NULL) {
 		LOG_ERR("%s - Invalid parameter given", __func__);
@@ -429,18 +438,25 @@ void video_print_ctrl(const struct video_ctrl_query *const cq)
 	case VIDEO_CTRL_TYPE_STRING:
 		type = "string";
 		break;
+	case VIDEO_CTRL_TYPE_BUTTON:
+		type = "button";
+		break;
 	default:
 		break;
 	}
 	snprintf(buf, sizeof(buf), "(%s)", type);
 
-	/* Get current value of the control */
+	/* Get current value of the control, unless it cannot be read */
 	struct video_control vc = {.id = cq->id};
 
-	ret = video_get_ctrl(cq->dev, &vc);
+	if ((cq->flags & VIDEO_CTRL_FLAG_WRITE_ONLY) == 0) {
+		ret = video_get_ctrl(cq->dev, &vc);
+	}
 
-	/* Print the control information */
-	if (cq->type == VIDEO_CTRL_TYPE_INTEGER64) {
+	/* Print the control information, a button has no range nor value */
+	if (cq->type == VIDEO_CTRL_TYPE_BUTTON) {
+		LOG_INF("%32s 0x%08x %-10s (flags=0x%02x)", cq->name, cq->id, buf, cq->flags);
+	} else if (cq->type == VIDEO_CTRL_TYPE_INTEGER64) {
 		LOG_INF("%32s 0x%08x %-10s (flags=0x%02x) : min=%lld max=%lld step=%lld "
 			"default=%lld value=%lld ",
 			cq->name, cq->id, buf, cq->flags, cq->range.min64, cq->range.max64,

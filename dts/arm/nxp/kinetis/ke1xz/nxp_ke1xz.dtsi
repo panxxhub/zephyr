@@ -1,5 +1,5 @@
 /*
- * Copyright 2024-2026 NXP
+ * SPDX-FileCopyrightText: Copyright 2024-2026 NXP
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -16,6 +16,15 @@
 / {
 	chosen {
 		zephyr,flash-controller = &ftfe;
+	};
+
+	clocks {
+		osc32: osc32 {
+			compatible = "fixed-clock";
+			clock-frequency = <32768>;
+			#clock-cells = <0>;
+			status = "disabled";
+		};
 	};
 
 	cpus {
@@ -208,6 +217,7 @@
 			interrupts = <17 0>;
 			clocks = <&pcc 0xe0 KINETIS_PCC_SRC_FIRC_ASYNC>;
 			prescaler = <16>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -217,6 +227,7 @@
 			interrupts = <18 0>;
 			clocks = <&pcc 0xe4 KINETIS_PCC_SRC_FIRC_ASYNC>;
 			prescaler = <16>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -226,6 +237,7 @@
 			interrupts = <19 0>;
 			clocks = <&pcc 0xe8 KINETIS_PCC_SRC_FIRC_ASYNC>;
 			prescaler = <16>;
+			zephyr,disabling-power-states = <&stop &pstop1 &pstop2>;
 			status = "disabled";
 		};
 
@@ -261,11 +273,11 @@
 		};
 
 		tsi0: tsi@40045000 {
-			compatible = "nxp,tsi";
+			compatible = "nxp,tsi-input";
 			reg = <0x40045000 0x1000>;
 			interrupts = <24 0>;
 			clocks = <&scg KINETIS_SCG_BUS_CLK>;
-			status = "okay";
+			status = "disabled";
 		};
 
 		porta: pinmux@40049000 {
@@ -333,6 +345,22 @@
 			reg = <0x40061000 0x6>;
 			interrupts = <28 0>;
 			clk-divider = <0x0>;
+			status = "disabled";
+		};
+
+		trgmux0: trgmux@40062000 {
+			compatible = "nxp,trgmux";
+			reg = <0x40062000 0x1000>;
+			#mux-control-cells = <2>;
+			#mux-state-cells = <3>;
+			status = "disabled";
+		};
+
+		trgmux1: trgmux@40063000 {
+			compatible = "nxp,trgmux";
+			reg = <0x40063000 0x1000>;
+			#mux-control-cells = <2>;
+			#mux-state-cells = <3>;
 			status = "disabled";
 		};
 

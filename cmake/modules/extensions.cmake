@@ -2113,10 +2113,13 @@ function(zephyr_code_relocate)
   # using set_property(APPEND) to produce a ";"-separated CMake list. This way,
   # each directive can embed multiple CMake lists, representing flags and files,
   # the latter of which can come from generator expressions.
+  # This metadata-only target is never linked. Use a native generator-expression
+  # property without source-file semantics: the File API resolves INTERFACE_SOURCES
+  # as file paths, while custom properties do not recursively evaluate expressions.
   get_property(code_rel_str TARGET code_data_relocation_target
-    PROPERTY INTERFACE_SOURCES)
+    PROPERTY INTERFACE_LINK_OPTIONS)
   set_property(TARGET code_data_relocation_target
-    PROPERTY INTERFACE_SOURCES
+    PROPERTY INTERFACE_LINK_OPTIONS
     "${code_rel_str}\n${CODE_REL_LOCATION}:${flag_list}:${file_list},${CODE_REL_FILTER}")
 endfunction()
 
@@ -7256,8 +7259,11 @@ function(add_llext_target target_name)
       # lld does not group sections by type in -r mode; an explicit grouping
       # script is required to prevent section interleaving that would cause
       # the LLEXT loader to see overlapping file-offset regions.
+      # -fuse-ld=lld and -nostdlib keep the compiler driver from picking
+      # its default linker and adding C library startup files or scripts.
       target_link_options(${llext_lib_target} PRIVATE
         $<TARGET_PROPERTY:linker,partial_linking>
+        -fuse-ld=lld -nostdlib
         -T ${ZEPHYR_BASE}/cmake/linker/llext_relocatable.ld)
     else()
       # GNU ld naturally groups sections by type; no grouping script is needed.
