@@ -1375,7 +1375,11 @@ ZTEST(coap_service, test_well_known_core_overflow_returns_500)
 	}
 
 	zassert_equal(zsock_inet_pton(NET_AF_INET, "127.0.0.1", &dst.sin_addr), 1);
+	/* Reuse service D's poll slot on the CONFIG_ZVFS_POLL_MAX=3 build. */
+	wait_for_service(&service_D, 1);
+	zassert_ok(coap_service_stop(&service_D));
 	zassert_ok(coap_service_start(&service_E));
+	wait_for_service(&service_E, 1);
 
 	sock = zsock_socket(NET_AF_INET, NET_SOCK_DGRAM, NET_IPPROTO_UDP);
 	zassert_true(sock >= 0);
@@ -1401,6 +1405,8 @@ ZTEST(coap_service, test_well_known_core_overflow_returns_500)
 
 	zsock_close(sock);
 	zassert_ok(coap_service_stop(&service_E));
+	zassert_ok(coap_service_start(&service_D));
+	wait_for_service(&service_D, 1);
 }
 
 ZTEST_SUITE(coap_service, NULL, NULL, NULL, coap_service_after, NULL);

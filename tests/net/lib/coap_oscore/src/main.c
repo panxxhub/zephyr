@@ -3807,8 +3807,9 @@ static int oscore_build_well_known_request(struct coap_packet *req, uint8_t *buf
  */
 ZTEST(coap_oscore, test_oscore_well_known_core_observe)
 {
-	static const char expected_secure[] = "</e2e>,</observe>,</separate>";
-	static const char expected_mixed[] = "</mobserve>,</mixed>,</separatem>";
+	static const char expected_secure[] = "</e2e>,</observe>,</opts>,</separate>";
+	static const char expected_mixed[] =
+		"</ctx>,</denied>,</mobserve>,</mixed>,</protected>,</separatem>,</separatep>";
 	uint8_t reqbuf[COAP_BUF_SIZE];
 	uint8_t innerbuf[COAP_BUF_SIZE];
 	uint32_t inner_len;
@@ -3822,9 +3823,17 @@ ZTEST(coap_oscore, test_oscore_well_known_core_observe)
 	const uint8_t *payload;
 	uint16_t payload_len = 0U;
 	uint16_t non_req_id;
-	size_t expected_mixed_len;
+	size_t expected_secure_len = strlen(expected_secure);
+	size_t expected_mixed_len = strlen(expected_mixed);
 	int sock;
 	int ret;
+
+#if defined(CONFIG_COAP_WELL_KNOWN_BLOCK_WISE)
+	expected_secure_len =
+		MIN(expected_secure_len, (size_t)CONFIG_COAP_WELL_KNOWN_BLOCK_WISE_SIZE);
+	expected_mixed_len =
+		MIN(expected_mixed_len, (size_t)CONFIG_COAP_WELL_KNOWN_BLOCK_WISE_SIZE);
+#endif
 
 	if (!IS_ENABLED(CONFIG_COAP_SERVER_WELL_KNOWN_CORE)) {
 		ztest_test_skip();
@@ -3856,7 +3865,7 @@ ZTEST(coap_oscore, test_oscore_well_known_core_observe)
 	zassert_equal(coap_header_get_code(&inner), COAP_RESPONSE_CODE_CONTENT);
 	payload = coap_packet_get_payload(&inner, &payload_len);
 	zassert_not_null(payload);
-	zassert_equal(payload_len, strlen(expected_secure));
+	zassert_equal(payload_len, expected_secure_len);
 	zassert_mem_equal(payload, expected_secure, payload_len);
 
 	/* OSCORE-required service: NON discovery with Observe=0 -> protected NON 2.05. */
@@ -3875,7 +3884,7 @@ ZTEST(coap_oscore, test_oscore_well_known_core_observe)
 	zassert_not_equal(coap_header_get_id(&inner), non_req_id);
 	payload = coap_packet_get_payload(&inner, &payload_len);
 	zassert_not_null(payload);
-	zassert_equal(payload_len, strlen(expected_secure));
+	zassert_equal(payload_len, expected_secure_len);
 	zassert_mem_equal(payload, expected_secure, payload_len);
 
 	/* Mixed service: Observe=0 discovery must stay protected, never plaintext. */
@@ -3892,12 +3901,6 @@ ZTEST(coap_oscore, test_oscore_well_known_core_observe)
 	zassert_equal(coap_header_get_code(&inner), COAP_RESPONSE_CODE_CONTENT);
 	payload = coap_packet_get_payload(&inner, &payload_len);
 	zassert_not_null(payload);
-#if defined(CONFIG_COAP_WELL_KNOWN_BLOCK_WISE)
-	expected_mixed_len = MIN(strlen(expected_mixed),
-				 (size_t)CONFIG_COAP_WELL_KNOWN_BLOCK_WISE_SIZE);
-#else
-	expected_mixed_len = strlen(expected_mixed);
-#endif
 	zassert_equal(payload_len, expected_mixed_len);
 	zassert_mem_equal(payload, expected_mixed, payload_len);
 
@@ -3976,9 +3979,9 @@ ZTEST(coap_oscore, test_oscore_well_known_core_observe)
 }
 
 /*
- * Incoming OSCORE packets that exit before request routing (pending MID
- * collisions, pending ACK clears, or unexpected ACK/RST without a pending
- * entry) must not allocate or retain OSCORE exchange cache slots.
+ * A request sharing a pending response MID is independent of the response.
+ * Its exchange must finish normally. ACKs that exit before routing must not
+ * allocate or retain OSCORE exchange cache slots.
  */
 ZTEST(coap_oscore, test_oscore_prerouting_exits_no_exchange_leak)
 {
@@ -4044,19 +4047,30 @@ ZTEST(coap_oscore, test_oscore_prerouting_exits_no_exchange_leak)
 	zassert_equal(coap_header_get_type(&inner), COAP_TYPE_CON);
 	zassert_equal(coap_header_get_id(&inner), pending_mid);
 
-	/* 1. OSCORE CON request colliding with pending_mid hits pre-routing error exit. */
+	/* Message IDs in the opposite direction do not acknowledge our pending CON. */
 	ret = oscore_build_request(&req, reqbuf, sizeof(reqbuf), COAP_TYPE_CON, COAP_METHOD_GET,
 				   collide_tok, sizeof(collide_tok), pending_mid, "e2e", -1);
 	zassert_ok(ret);
 	zassert_ok(oscore_send_protected(sock, client, &dst, &req));
 
-	/* 2. OSCORE ACK matching pending_mid clears pending and exits pre-routing. */
+	inner_len = sizeof(innerbuf);
+	ret = oscore_recv_verify(sock, LONG_TIMEOUT, client, innerbuf, &inner_len, &inner);
+	zassert_ok(ret, "Same-MID request failed (%d)", ret);
+	zassert_equal(coap_header_get_type(&inner), COAP_TYPE_ACK);
+	zassert_equal(coap_header_get_id(&inner), pending_mid);
+	zassert_equal(coap_header_get_code(&inner), COAP_RESPONSE_CODE_CONTENT);
+
+	/* A protected GET in an ACK is invalid even with a matching MID. */
 	ret = oscore_build_request(&req, reqbuf, sizeof(reqbuf), COAP_TYPE_ACK, COAP_METHOD_GET,
 				   ack_tok, sizeof(ack_tok), pending_mid, "e2e", -1);
 	zassert_ok(ret);
 	zassert_ok(oscore_send_protected(sock, client, &dst, &req));
 
-	/* 3. Unexpected OSCORE ACKs without a pending entry must not exhaust the cache. */
+	/* Only the plaintext Empty ACK clears the pending response. */
+	zassert_ok(
+		oscore_send_plain_header(sock, &dst, COAP_TYPE_ACK, COAP_CODE_EMPTY, pending_mid));
+
+	/* Unexpected OSCORE ACKs without a pending entry must not exhaust the cache. */
 	for (int i = 0; i < CONFIG_COAP_OSCORE_EXCHANGE_CACHE_SIZE + 2; i++) {
 		unexp_tok[3] = (uint8_t)i;
 		ret = oscore_build_request(&req, reqbuf, sizeof(reqbuf), COAP_TYPE_ACK,
@@ -4086,7 +4100,7 @@ ZTEST(coap_oscore, test_oscore_prerouting_exits_no_exchange_leak)
 	entry = coap_oscore_exchange_find(oscore_secure_service.data->oscore_exchange_cache,
 					  net_sad(&oscore_deferred.addr), oscore_deferred.addr_len,
 					  ack_tok, sizeof(ack_tok));
-	zassert_is_null(entry, "Pending ACK clear leaked an OSCORE exchange slot");
+	zassert_is_null(entry, "Invalid ACK leaked an OSCORE exchange slot");
 
 	for (int i = 0; i < CONFIG_COAP_OSCORE_EXCHANGE_CACHE_SIZE + 2; i++) {
 		unexp_tok[3] = (uint8_t)i;
